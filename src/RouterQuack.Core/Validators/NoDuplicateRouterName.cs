@@ -10,6 +10,7 @@ public class NoDuplicateRouterName(ILogger<NoDuplicateRouterName> logger, Contex
     public string BeginMessage => "Ensuring no routers with a common name exist";
     public ILogger Logger { get; } = logger;
     public Context Context { get; } = context;
+    
 
     public void Validate()
     {
