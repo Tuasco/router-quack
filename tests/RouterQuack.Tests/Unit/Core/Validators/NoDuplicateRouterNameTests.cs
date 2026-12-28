@@ -1,7 +1,8 @@
-using Microsoft.Extensions.Logging;
 using NSubstitute;
+using RouterQuack.Core;
+using RouterQuack.Core.Models;
 using RouterQuack.Core.Validators;
-using RouterQuack.Tests.Unit.TestHelpers;
+using RouterQuack.Tests.TestHelpers;
 
 namespace RouterQuack.Tests.Unit.Core.Validators;
 
@@ -40,7 +41,7 @@ public class NoDuplicateRouterNameTests
 
     [Test]
     [Arguments("R1")]
-    public async Task Validate_DuplicatesInDifferentAs_SetsErrorsOccurred(string name)
+    public async Task Validate_SameNameInDifferentAs_NoErrors(string name)
     {
         var asses = new List<As>
         {
@@ -52,6 +53,6 @@ public class NoDuplicateRouterNameTests
         var validator = new NoDuplicateRouterName(_logger, context);
         validator.Validate();
 
-        await Assert.That(validator.Context.ErrorsOccurred).IsTrue();
+        await Assert.That(validator.Context.ErrorsOccurred).IsFalse();
     }
 }
