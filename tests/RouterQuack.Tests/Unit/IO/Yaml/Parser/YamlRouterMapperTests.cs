@@ -188,4 +188,83 @@ public class YamlRouterMapperTests
         await Assert.That(routers[0].Vrfs).Count().IsEqualTo(1);
         await Assert.That(routers[0].Vrfs[0].RouteDistinguisher).IsEqualTo("200:2");
     }
+
+    [Test]
+    public async Task Map_RouterWithCustomHostname_MapsHostnameAndPreservesName()
+    {
+        // Arrange
+        var yamlAs = new YamlAs
+        {
+            Routers = new Dictionary<string, YamlRouter>
+            {
+                ["R1"] = new()
+                {
+                    Hostname = "edge-r1.isp.local",
+                    Interfaces = new Dictionary<string, YamlInterface>()
+                },
+                ["R2"] = new()
+                {
+                    Interfaces = new Dictionary<string, YamlInterface>()
+                }
+            }
+        };
+
+        var parentAs = new As
+        {
+            Number = 100,
+            Igp = IgpType.OSPF,
+            Core = CoreType.None,
+            AddressFamily = IpVersion.Both,
+            Routers = []
+        };
+
+        var context = ContextFactory.Create();
+        var mapper = new YamlRouterMapper(_logger, new YamlInterfaceMapper(_interfaceLogger));
+
+        // Act
+        var routers = mapper.Map(yamlAs, parentAs, context).ToList();
+
+        // Assert
+        await Assert.That(context.ErrorsOccurred).IsFalse();
+        await Assert.That(routers[0].Name).IsEqualTo("R1");
+        await Assert.That(routers[0].Hostname).IsEqualTo("edge-r1.isp.local");
+        await Assert.That(routers[1].Name).IsEqualTo("R2");
+        await Assert.That(routers[1].Hostname).IsNull();
+    }
+
+    [Test]
+    public async Task Map_RouterWithWhitespaceHostname_RecordsError()
+    {
+        // Arrange
+        var yamlAs = new YamlAs
+        {
+            Routers = new Dictionary<string, YamlRouter>
+            {
+                ["R1"] = new()
+                {
+                    Hostname = "   ",
+                    Interfaces = new Dictionary<string, YamlInterface>()
+                }
+            }
+        };
+
+        var parentAs = new As
+        {
+            Number = 100,
+            Igp = IgpType.OSPF,
+            Core = CoreType.None,
+            AddressFamily = IpVersion.Both,
+            Routers = []
+        };
+
+        var context = ContextFactory.Create();
+        var mapper = new YamlRouterMapper(_logger, new YamlInterfaceMapper(_interfaceLogger));
+
+        // Act
+        var routers = mapper.Map(yamlAs, parentAs, context).ToList();
+
+        // Assert
+        await Assert.That(context.ErrorsOccurred).IsTrue();
+        await Assert.That(routers[0].Hostname).IsNull();
+    }
 }

@@ -33,9 +33,16 @@ public class YamlRouterMapper(ILogger<YamlRouterMapper> logger, YamlInterfaceMap
                 continue;
             }
 
+            if (value.Hostname is not null && string.IsNullOrWhiteSpace(value.Hostname))
+            {
+                LogError(context, "Router {RouterName} in AS number {AsNumber}: Hostname cannot be empty or whitespace.",
+                    key, parentAs.Number);
+            }
+
             var router = new Router
             {
                 Name = key,
+                Hostname = string.IsNullOrWhiteSpace(value.Hostname) ? null : value.Hostname,
                 Id = value.Id,
                 Brand = value.Brand ?? yamlAs.Brand,
                 LoopbackAddressV4 = value.LoopbackV4,

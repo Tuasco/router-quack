@@ -7,6 +7,8 @@ namespace RouterQuack.IO.Yaml.Models;
 [SuppressMessage("ReSharper", "UnusedAutoPropertyAccessor.Global")]
 public sealed class Router
 {
+    public string? Hostname { get; init; }
+
     public IPAddress? Id { get; init; }
 
     public RouterBrand? Brand { get; init; }

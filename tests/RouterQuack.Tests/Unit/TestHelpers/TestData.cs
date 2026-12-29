@@ -41,6 +41,7 @@ internal static class TestData
 
     internal static Router CreateRouter(
         string name = "R1",
+        string? hostname = null,
         IPAddress? id = null,
         RouterBrand brand = RouterBrand.Cisco,
         IPAddress? loopbackAddressV4 = null,
@@ -58,6 +59,7 @@ internal static class TestData
         var router = new Router
         {
             Name = name,
+            Hostname = hostname,
             Id = id,
             Brand = brand,
             LoopbackAddressV4 = loopbackAddressV4,

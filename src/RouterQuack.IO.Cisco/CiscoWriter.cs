@@ -35,7 +35,9 @@ public class CiscoWriter(ILogger<CiscoWriter> logger, Context context) : IConfig
                     continue;
 
                 var builder = new StringBuilder();
-                InitialConfig.ApplyInitialConfig(builder, router.Name);
+                InitialConfig.ApplyInitialConfig(
+                    builder,
+                    string.IsNullOrWhiteSpace(router.Hostname) ? router.Name : router.Hostname);
                 VrfConfig.ApplyVrfConfig(builder, router);
                 OspfConfig.ApplyOspfConfig(builder, router);
                 InterfacesConfig.ApplyInterfacesConfig(builder, router);

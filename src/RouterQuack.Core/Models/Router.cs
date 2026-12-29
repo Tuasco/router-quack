@@ -8,6 +8,11 @@ public sealed class Router
 {
     public required string Name { get; init; }
 
+    /// <summary>
+    /// Optional custom hostname configured on the router. Falls back to <see cref="Name"/> when not set.
+    /// </summary>
+    public string? Hostname { get; init; }
+
     public required IPAddress? Id { get; set; }
 
     public required RouterBrand Brand { get; init; }
