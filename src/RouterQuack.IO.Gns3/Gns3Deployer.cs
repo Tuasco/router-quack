@@ -56,18 +56,67 @@ public sealed class Gns3Deployer(
 
         apiClient.Initialize(gns3Info.Server);
 
-        var project = await apiClient.GetProjectByNameAsync(gns3Info.Project);
+        var projects = await apiClient.GetProjectsAsync();
+        if (projects is null)
+        {
+            this.LogError(
+                "Failed to retrieve projects from GNS3 server at {Server} ({Reason}). Please check the server URL and ensure GNS3 is running.",
+                gns3Info.Server,
+                apiClient.LastError ?? "connection error");
+            return false;
+        }
+
+        var project = projects.FirstOrDefault(
+            p => p.Name.Equals(gns3Info.Project, StringComparison.OrdinalIgnoreCase));
         if (project is null)
         {
-            this.LogError("Project '{ProjectName}' not found on GNS3 server at {Server}.",
-                gns3Info.Project, gns3Info.Server);
+            if (projects.Count > 0)
+            {
+                var availableProjects = string.Join(", ", projects.Select(p => $"'{p.Name}'"));
+                this.LogError(
+                    "GNS3 project '{ProjectName}' was not found on {Server}. Available projects: {AvailableProjects}. Please check the project name in your YAML configuration.",
+                    gns3Info.Project,
+                    gns3Info.Server,
+                    availableProjects);
+            }
+            else
+            {
+                this.LogError(
+                    "GNS3 project '{ProjectName}' was not found on {Server}. Please check the project name in your YAML configuration.",
+                    gns3Info.Project,
+                    gns3Info.Server);
+            }
+
             return false;
         }
 
         var nodes = await apiClient.GetProjectNodesAsync(project.ProjectId);
         if (nodes is null)
         {
-            this.LogError("Failed to retrieve nodes for project '{ProjectName}'.", gns3Info.Project);
+            if (apiClient.LastStatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                this.LogError(
+                    "GNS3 project '{ProjectName}' was not found on {Server} (HTTP 404). Please check the project name in your YAML configuration.",
+                    gns3Info.Project,
+                    gns3Info.Server);
+            }
+            else if (string.Equals(project.Status, "closed", StringComparison.OrdinalIgnoreCase))
+            {
+                this.LogError(
+                    "Failed to retrieve nodes for GNS3 project '{ProjectName}' on {Server} ({Reason}). The project is currently closed; please open it in GNS3 before deploying.",
+                    gns3Info.Project,
+                    gns3Info.Server,
+                    apiClient.LastError ?? "project closed");
+            }
+            else
+            {
+                this.LogError(
+                    "Failed to retrieve nodes for GNS3 project '{ProjectName}' on {Server} ({Reason}).",
+                    gns3Info.Project,
+                    gns3Info.Server,
+                    apiClient.LastError ?? "invalid server response");
+            }
+
             return false;
         }
 
