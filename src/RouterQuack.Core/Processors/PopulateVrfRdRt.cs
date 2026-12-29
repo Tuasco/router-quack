@@ -2,7 +2,7 @@ namespace RouterQuack.Core.Processors;
 
 /// <summary>
 /// Auto-generates RD and RT for VRFs that don't have them explicitly configured.
-/// RD format: {ASN}:{vrfIndex}, RT format: {ASN}:{vrfIndex * 100}
+/// RD format: {ceASN}:{rdCounter}, RT format: {ceASN}:{ceVrfIndex * 100}
 /// </summary>
 public class PopulateVrfRdRt(ILogger<PopulateVrfRdRt> logger, Context context) : IProcessor
 {
@@ -14,17 +14,22 @@ public class PopulateVrfRdRt(ILogger<PopulateVrfRdRt> logger, Context context) :
     {
         foreach (var @as in Context.Asses)
         {
-            // Collect all unique VRF names across all routers in this AS
-            var vrfNames = @as.Routers
-                .SelectMany(r => r.Vrfs)
-                .Select(v => v.Name)
-                .Distinct()
-                .OrderBy(n => n) // deterministic ordering
-                .ToList();
-
-            var vrfIndexByName = vrfNames
-                .Select((name, i) => (name, index: i + 1))
-                .ToDictionary(x => x.name, x => x.index);
+            // Collect all unique VRF names per CE ASN across all routers in this AS
+            var vrfIndexByCeAsnAndName = @as.Routers
+                .SelectMany(router => router.Vrfs
+                    .Select(vrf => (
+                        vrf.Name,
+                        Interface: router.Interfaces.FirstOrDefault(i => i.Vrf == vrf.Name)))
+                    .Where(x => x.Interface is not null)
+                    .Select(x => (CeAsn: x.Interface!.Neighbour!.AsNumber, x.Name)))
+                .GroupBy(x => x.CeAsn)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(x => x.Name)
+                        .Distinct()
+                        .OrderBy(n => n, StringComparer.Ordinal)
+                        .Select((name, i) => (name, index: i + 1))
+                        .ToDictionary(x => x.name, x => x.index, StringComparer.Ordinal));
 
             // One counter per CE ASN, each starting at 1
             var rdCounterByCeAsn = new Dictionary<int, int>();
@@ -42,7 +47,7 @@ public class PopulateVrfRdRt(ILogger<PopulateVrfRdRt> logger, Context context) :
                     }
 
                     var ceAsNumber = @interface.Neighbour!.AsNumber;
-                    var rtIndex = vrfIndexByName[vrf.Name];
+                    var rtIndex = vrfIndexByCeAsnAndName[ceAsNumber][vrf.Name];
 
                     if (string.IsNullOrEmpty(vrf.RouteDistinguisher))
                     {

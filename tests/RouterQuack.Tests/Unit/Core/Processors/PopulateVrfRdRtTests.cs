@@ -127,6 +127,94 @@ public class PopulateVrfRdRtTests
     }
 
     [Test]
+    public async Task Process_DifferentCustomerAsns_EachStartsRtIndexAt100()
+    {
+        var peVrfA = CreateVrf("CUSTOMER_A");
+        var peVrfB = CreateVrf("CUSTOMER_B");
+
+        var peIntA = TestData.CreateInterface(name: "GigabitEthernet3/0", bgp: BgpRelationship.Client, vrf: "CUSTOMER_A");
+        var ceIntA = TestData.CreateInterface(name: "GigabitEthernet1/0", bgp: BgpRelationship.Provider);
+        TestData.LinkInterfaces(peIntA, ceIntA);
+
+        var peIntB = TestData.CreateInterface(name: "GigabitEthernet2/0", bgp: BgpRelationship.Client, vrf: "CUSTOMER_B");
+        var ceIntB = TestData.CreateInterface(name: "GigabitEthernet1/0", bgp: BgpRelationship.Provider);
+        TestData.LinkInterfaces(peIntB, ceIntB);
+
+        var pe = TestData.CreateRouter(name: "PE", vrfs: [peVrfA, peVrfB], interfaces: [peIntA, peIntB]);
+        var ceA = TestData.CreateRouter(name: "CE-A", interfaces: [ceIntA]);
+        var ceB = TestData.CreateRouter(name: "CE-B", interfaces: [ceIntB]);
+
+        var asses = new List<As>
+        {
+            TestData.CreateAs(number: 111, routers: [pe]),
+            TestData.CreateAs(number: 200, routers: [ceA]),
+            TestData.CreateAs(number: 300, routers: [ceB])
+        };
+
+        var context = ContextFactory.Create(asses: asses);
+        new PopulateVrfRdRt(_logger, context).Process();
+
+        await Assert.That(peVrfA.RouteDistinguisher).IsEqualTo("200:1");
+        await Assert.That(peVrfB.RouteDistinguisher).IsEqualTo("300:1");
+        await Assert.That(peVrfA.ImportTargets).Contains("200:100");
+        await Assert.That(peVrfA.ExportTargets).Contains("200:100");
+        await Assert.That(peVrfB.ImportTargets).Contains("300:100");
+        await Assert.That(peVrfB.ExportTargets).Contains("300:100");
+    }
+
+    [Test]
+    public async Task Process_DifferentCustomerAsnsAcrossTwoPes_GeneratesConsistentRtsAndUniqueRds()
+    {
+        var pe1VrfA = CreateVrf("CUSTOMER_A");
+        var pe1VrfB = CreateVrf("CUSTOMER_B");
+        var pe2VrfA = CreateVrf("CUSTOMER_A");
+        var pe2VrfB = CreateVrf("CUSTOMER_B");
+
+        var pe1IntA = TestData.CreateInterface(vrf: "CUSTOMER_A");
+        var ceA1Int = TestData.CreateInterface();
+        TestData.LinkInterfaces(pe1IntA, ceA1Int);
+
+        var pe1IntB = TestData.CreateInterface(vrf: "CUSTOMER_B");
+        var ceB1Int = TestData.CreateInterface();
+        TestData.LinkInterfaces(pe1IntB, ceB1Int);
+
+        var pe2IntA = TestData.CreateInterface(vrf: "CUSTOMER_A");
+        var ceA2Int = TestData.CreateInterface();
+        TestData.LinkInterfaces(pe2IntA, ceA2Int);
+
+        var pe2IntB = TestData.CreateInterface(vrf: "CUSTOMER_B");
+        var ceB2Int = TestData.CreateInterface();
+        TestData.LinkInterfaces(pe2IntB, ceB2Int);
+
+        var pe1 = TestData.CreateRouter(name: "PE1", vrfs: [pe1VrfA, pe1VrfB], interfaces: [pe1IntA, pe1IntB]);
+        var pe2 = TestData.CreateRouter(name: "PE2", vrfs: [pe2VrfA, pe2VrfB], interfaces: [pe2IntA, pe2IntB]);
+        var ceA1 = TestData.CreateRouter(name: "CE-A1", interfaces: [ceA1Int]);
+        var ceA2 = TestData.CreateRouter(name: "CE-A2", interfaces: [ceA2Int]);
+        var ceB1 = TestData.CreateRouter(name: "CE-B1", interfaces: [ceB1Int]);
+        var ceB2 = TestData.CreateRouter(name: "CE-B2", interfaces: [ceB2Int]);
+
+        var asses = new List<As>
+        {
+            TestData.CreateAs(number: 111, routers: [pe1, pe2]),
+            TestData.CreateAs(number: 200, routers: [ceA1, ceA2]),
+            TestData.CreateAs(number: 300, routers: [ceB1, ceB2])
+        };
+
+        var context = ContextFactory.Create(asses: asses);
+        new PopulateVrfRdRt(_logger, context).Process();
+
+        await Assert.That(pe1VrfA.RouteDistinguisher).IsEqualTo("200:1");
+        await Assert.That(pe2VrfA.RouteDistinguisher).IsEqualTo("200:2");
+        await Assert.That(pe1VrfB.RouteDistinguisher).IsEqualTo("300:1");
+        await Assert.That(pe2VrfB.RouteDistinguisher).IsEqualTo("300:2");
+
+        await Assert.That(pe1VrfA.ImportTargets).Contains("200:100");
+        await Assert.That(pe2VrfA.ImportTargets).Contains("200:100");
+        await Assert.That(pe1VrfB.ImportTargets).Contains("300:100");
+        await Assert.That(pe2VrfB.ImportTargets).Contains("300:100");
+    }
+
+    [Test]
     public async Task Process_RouterWithNoVrfs_DoesNotThrow()
     {
         var router = TestData.CreateRouter(vrfs: []);
